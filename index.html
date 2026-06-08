@@ -252,22 +252,246 @@
       </div>
     </section>
 
-    <section class="hero is-small">
-      <div class="hero-body">
-        <div class="container">
-          <div id="results-carousel" class="carousel results-carousel">
-            <div class="item">
-              <img src="static/images/framework.png" alt="Framework Diagram" loading="lazy" />
-              <h2 class="subtitle has-text-centered">
-                Framework extending the Hyp-RL formulation with a derivative-informed state representation.
-              </h2>
+    <!-- Method -->
+    <section class="section">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column is-four-fifths">
+            <h2 class="title is-3 has-text-centered">Method</h2>
+            <div class="content has-text-justified">
+              <p>
+                We formulate hyperparameter optimization (HPO) as a Markov Decision Process and solve it with a DQN
+                agent whose Q-network is a single-layer LSTM. At each step the agent picks a configuration to evaluate
+                from the benchmark's precomputed grid; the reward is the validation-loss improvement
+                <em>r<sub>t</sub> = max(0, f<sub>t-1</sub> &minus; f<sub>t</sub>)</em>. Our framework extends the
+                Hyp-RL formulation along two orthogonal axes that share the same policy and differ only in state
+                features and training protocol.
+              </p>
             </div>
-            <div class="item">
-              <img src="static/images/figure2.jpg" alt="Normalized Simple Regret Comparison" loading="lazy" />
-              <h2 class="subtitle has-text-centered">
-                Performance comparison of hyperparameter optimization methods across different training budget
-                constraints.
-              </h2>
+
+            <div class="content">
+              <img src="static/images/framework.png" alt="Framework diagram extending Hyp-RL with derivative-informed state"
+                loading="lazy" style="display:block;margin:1.5rem auto;max-width:100%;border-radius:12px;" />
+              <p class="has-text-centered has-text-grey">
+                Framework extending the Hyp-RL formulation with a derivative-informed state representation and
+                cross-dataset meta-training.
+              </p>
+            </div>
+
+            <div class="content has-text-justified">
+              <p>
+                <strong>(i) Derivative-informed state representation.</strong> Instead of treating each evaluation as a
+                black-box scalar, we summarize every observed learning curve with five compact finite-difference
+                statistics over its last 8 epochs &mdash; final value, minimum, mean first difference (slope), mean
+                second difference (curvature), and total improvement. These features are appended to each history row at
+                <em>zero additional evaluation cost</em>, giving the agent structured inductive bias about whether a
+                configuration is still improving, decelerating, or plateauing. We call this variant
+                <strong>CrossDataset-LC-DQN</strong>; the ablation without curve features is
+                <strong>CrossDataset-HyperRL</strong>.
+              </p>
+              <p>
+                <strong>(ii) Cross-dataset policy transfer.</strong> A single shared LSTM is meta-trained across source
+                datasets via round-robin sampling: each episode samples one source dataset, runs a full HPO rollout of
+                length <em>T</em>, and updates the shared policy from a shared replay buffer. To stabilize learning
+                across heterogeneous loss scales we use the improvement reward above. Each dataset is characterized by a
+                16-dimensional, L<sub>2</sub>-normalized static descriptor (instance/feature counts, dimensionality
+                ratios, and skewness/kurtosis summaries) that is both appended to every history row and projected to
+                initialize the LSTM hidden and cell states. After meta-training, the policy is frozen
+                (&epsilon;&nbsp;=&nbsp;0.01) and evaluated on held-out target datasets.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Key Findings -->
+    <section class="section hero is-light">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column is-four-fifths">
+            <h2 class="title is-3 has-text-centered">Key Findings</h2>
+            <div class="content has-text-justified">
+              <ul>
+                <li>
+                  <strong>The value of learning-curve derivatives is benchmark-dependent.</strong> On the homogeneous
+                  LCBench benchmark, the curve-informed agent is statistically indistinguishable from its curve-free
+                  ablation &mdash; the stereotyped, near-monotone curves leave little signal for the derivatives to
+                  exploit.
+                </li>
+                <li>
+                  <strong>Derivatives pay off when curve shape varies.</strong> On the heterogeneous Kaggle Playground
+                  suite, the same features give a consistent cold-start advantage: LC-DQN reaches lower mean normalized
+                  simple regret (<strong>0.0217</strong>) than HyperRL (<strong>0.0251</strong>), and is the only RL
+                  variant to beat Random Search (0.0243). Because the two variants differ <em>only</em> in the appended
+                  derivative statistics, the gap is directly attributable to the learning-curve signal.
+                </li>
+                <li>
+                  <strong>RL transfer wins the cold start; BO wins asymptotically.</strong> The meta-trained policies
+                  shine in the low-budget regime where a transferred prior matters most, but Bayesian Optimization
+                  attains the best regret (0.0150) once the budget is large.
+                </li>
+                <li>
+                  <strong>More source tasks is not strictly better.</strong> Transfer does not improve monotonically
+                  with the number of meta-training datasets &mdash; naively pooling dissimilar datasets injects
+                  conflicting reward scales and curve dynamics.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Experimental Results -->
+    <section class="section">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column is-four-fifths">
+            <h2 class="title is-3 has-text-centered">Experimental Results</h2>
+
+            <div class="content has-text-justified">
+              <p>
+                We evaluate on two benchmarks. <strong>LCBench</strong> provides pre-computed learning curves of
+                funnel-shaped MLPs across 35 OpenML classification tasks (shared 7-dimensional search space, up to 2,000
+                configurations per dataset with 50-epoch curves). The <strong>Kaggle Playground Series</strong> contributes
+                15 heterogeneous tabular tasks (256 cached configurations per task with 25-epoch curves, 5 seeds). All RL
+                agents share a single DQN configuration; non-meta baselines (Random Search, Bayesian Optimization) are
+                reinitialized per target under the same evaluation budget of 20.
+              </p>
+            </div>
+
+            <h3 class="title is-5 has-text-centered">LCBench: training-budget sweep</h3>
+            <div id="results-carousel" class="carousel results-carousel">
+              <div class="item">
+                <img src="static/images/20_budget.png" alt="LCBench validation score vs evaluation budget, training budget 20" loading="lazy" />
+                <h2 class="subtitle has-text-centered">Training budget T = 20. Lower validation score is better.</h2>
+              </div>
+              <div class="item">
+                <img src="static/images/50_budget.png" alt="LCBench validation score vs evaluation budget, training budget 50" loading="lazy" />
+                <h2 class="subtitle has-text-centered">Training budget T = 50.</h2>
+              </div>
+              <div class="item">
+                <img src="static/images/100_budget.png" alt="LCBench validation score vs evaluation budget, training budget 100" loading="lazy" />
+                <h2 class="subtitle has-text-centered">Training budget T = 100.</h2>
+              </div>
+              <div class="item">
+                <img src="static/images/150_budget.png" alt="LCBench validation score vs evaluation budget, training budget 150" loading="lazy" />
+                <h2 class="subtitle has-text-centered">Training budget T = 150.</h2>
+              </div>
+            </div>
+            <div class="content has-text-justified">
+              <p>
+                On LCBench the cross-dataset RL agents lead in the cold-start region (trials 1&ndash;5) thanks to their
+                transferred prior, but all methods converge to a similar range as the budget grows. Crucially,
+                CrossDataset-LC-DQN and CrossDataset-HyperRL are essentially indistinguishable here &mdash; LCBench cannot
+                isolate the contribution of the derivative-informed state.
+              </p>
+            </div>
+
+            <h3 class="title is-5 has-text-centered" style="margin-top:2.5rem;">Kaggle Playground: cross-dataset transfer</h3>
+            <div class="content">
+              <img src="static/images/kaggle_eval_budget.png" alt="Normalized simple regret vs evaluation budget on Kaggle Playground tasks"
+                loading="lazy" style="display:block;margin:0 auto;max-width:100%;border-radius:12px;" />
+              <p class="has-text-centered has-text-grey">
+                Normalized simple regret vs.&nbsp;evaluation budget on the 15 Kaggle Playground tasks (5 seeds; shaded
+                bands are &plusmn;1 SD). Unlike LCBench, the curve-informed LC-DQN (green) clearly separates from the
+                curve-free HyperRL (orange) throughout the cold-start region. Lower is better.
+              </p>
+            </div>
+
+            <div class="content">
+              <p class="has-text-centered" style="font-weight:600;">
+                All-methods benchmark &mdash; mean over 15 tasks &times; 5 seeds (lower regret is better)
+              </p>
+              <div class="table-container">
+                <table class="table is-fullwidth is-striped is-hoverable">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>Method</th>
+                      <th>Mean normalized simple regret</th>
+                      <th>Avg per-task rank</th>
+                      <th>Rank-1 tasks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>1</td>
+                      <td>Bayesian Optimization</td>
+                      <td>0.0150</td>
+                      <td>1.67</td>
+                      <td>9</td>
+                    </tr>
+                    <tr style="background:#eef6ff;">
+                      <td>2</td>
+                      <td><strong>CrossDataset-LC-DQN</strong> (ours)</td>
+                      <td><strong>0.0217</strong></td>
+                      <td>2.33</td>
+                      <td>4</td>
+                    </tr>
+                    <tr>
+                      <td>3</td>
+                      <td>Random Search</td>
+                      <td>0.0243</td>
+                      <td>3.13</td>
+                      <td>0</td>
+                    </tr>
+                    <tr>
+                      <td>4</td>
+                      <td>CrossDataset-HyperRL (ablation)</td>
+                      <td>0.0251</td>
+                      <td>2.87</td>
+                      <td>2</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <h3 class="title is-5 has-text-centered" style="margin-top:2.5rem;">Effect of meta-training task count</h3>
+            <div class="content">
+              <img src="static/images/kaggle_task_count.png" alt="LC-DQN transfer performance vs number of meta-training datasets"
+                loading="lazy" style="display:block;margin:0 auto;max-width:80%;border-radius:12px;" />
+              <p class="has-text-centered has-text-grey">
+                CrossDataset-LC-DQN transfer performance as a function of the number of meta-training source datasets
+                (1, 5, 10, 15). Error bars denote one standard error over 75 runs.
+              </p>
+              <p class="has-text-justified">
+                Transfer is non-monotonic in the number of source tasks: regret is lowest at 15 tasks (0.0217) but peaks
+                at 10. Adding dissimilar source datasets injects conflicting reward scales and curve dynamics that a
+                single shared LSTM must reconcile. The standard-error bars overlap substantially, so this trend is
+                suggestive rather than conclusive.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Why curve features help -->
+    <section class="section hero is-light">
+      <div class="container is-max-desktop">
+        <div class="columns is-centered">
+          <div class="column is-four-fifths">
+            <h2 class="title is-3 has-text-centered">Why curve features help on Kaggle but not LCBench</h2>
+            <div class="content has-text-justified">
+              <p>
+                LCBench is deliberately homogeneous: every task trains the same funnel-shaped MLP family over the same
+                7-dimensional search space for a fixed 50 epochs, so the logged curves are smooth, stereotyped, and
+                largely monotone. A configuration's final value is then well predicted by the static dataset descriptor
+                and the scalar reward already present in the HyperRL state, leaving the derivative statistics with little
+                additional signal &mdash; and at times adding input noise.
+              </p>
+              <p>
+                The Kaggle suite spans both regression and classification over real-world tabular datasets with very
+                different scales and training dynamics, so different configurations produce genuinely diverse curve
+                geometries (steady improvers, early plateaus, overfitters). Here the derivative features supply
+                discriminative cold-start information the scalar-only state lacks, letting the curve-informed policy
+                commit to promising configurations sooner. In short, the derivative-informed state pays off precisely
+                when learning-curve <em>shape</em> varies across configurations &mdash; a property heterogeneous HPO
+                workloads exhibit and the uniform LCBench protocol largely removes.
+              </p>
             </div>
           </div>
         </div>
@@ -290,6 +514,54 @@
   year={2026},
   url={https://seann0425.github.io/Learning-Curve-Informed-Reinforcement-Learning-for-Efficient-Hyperparameter-Optimization/}
 }</code></pre>
+      </div>
+    </section>
+
+    <!-- References -->
+    <section class="section">
+      <div class="container is-max-desktop content">
+        <h2 class="title is-3 has-text-centered">References</h2>
+        <ol style="color:var(--text-secondary);line-height:1.8;">
+          <li id="ref-jomaa">
+            H. S. Jomaa, J. Grabocka, and L. Schmidt-Thieme.
+            <em>Hyp-RL: Hyperparameter Optimization by Reinforcement Learning.</em>
+            arXiv:1906.11527, 2019.
+          </li>
+          <li id="ref-zimmer">
+            L. Zimmer, M. Lindauer, and F. Hutter.
+            <em>Auto-PyTorch Tabular: Multi-Fidelity MetaLearning for Efficient and Robust AutoDL.</em>
+            IEEE TPAMI, 43(9):3079&ndash;3090, 2021.
+          </li>
+          <li id="ref-wistuba">
+            M. Wistuba, A. Kadra, and J. Grabocka.
+            <em>Supervising the Multi-Fidelity Race of Hyperparameter Configurations (DyHPO).</em>
+            NeurIPS, 2022.
+          </li>
+          <li id="ref-albrechts">
+            J. Albrechts, H. M. Martin, and M. Tavakol.
+            <em>Model-Based Meta-Reinforcement Learning for Hyperparameter Optimization.</em>
+            IDEAL 2024, LNCS 15346, Springer, 2025.
+          </li>
+          <li id="ref-wu">
+            J. Wu, X. Liu, and S. Chen.
+            <em>Hyperparameter Optimization through Context-Based Meta-Reinforcement Learning with Task-Aware
+              Representation.</em>
+            Knowledge-Based Systems, 260:110160, 2023.
+          </li>
+          <li id="ref-snoek">
+            J. Snoek, H. Larochelle, and R. P. Adams.
+            <em>Practical Bayesian Optimization of Machine Learning Algorithms.</em>
+            NeurIPS, 2012.
+          </li>
+          <li id="ref-bergstra">
+            J. Bergstra and Y. Bengio.
+            <em>Random Search for Hyper-Parameter Optimization.</em>
+            JMLR, 2012.
+          </li>
+          <li id="ref-kaggle">
+            Kaggle. <em>Kaggle Playground Series Competitions.</em> 2023&ndash;2025.
+          </li>
+        </ol>
       </div>
     </section>
 
